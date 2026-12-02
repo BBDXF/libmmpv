@@ -90,7 +90,7 @@ mpv_set_option_string(h, "user-agent", "MyApp/1.0");              // referrer / 
 - `.github/workflows/upstream-watch.yml` 每周一跑一次 `rebase.sh master master`，失败则自动开 issue。
   手动触发的一次（run 45807674933）通过：补丁 `0001-libass-stub.patch` 能 apply 到 mpv master（`1eab28e`），选项名与 FFmpeg 组件名都存在。
   这只说明 **apply 成功，不说明 master 能编译**。
-- `release.yml`：在 `v*` tag 上调用 build 并发布产物。**从未运行过**（没有打过 tag）。
+- `release.yml`：在 `v*` tag 上调用 build 并发布产物。已运行（v0.42.0 的 tag 触发过；现在同时发布 `SHA256SUMS`，带 `-` 的 tag 标为 prerelease，并附中文 release notes）。
 - 详见 [docs/upstream-tracking.md](docs/upstream-tracking.md)。
 
 ## libass 桩及其后果
@@ -151,7 +151,7 @@ video 开启硬解后的增量（相对 run 45812728213，未开硬解）：linu
 | **真实 GPU 上实际硬解、`hwdec-current` 为具体方法、性能与画质** | ❌ **未测试**（CI runner 无 GPU，须真机验证） |
 | 文本字幕 / OSD 文字 | ❌ 不支持（libass 为桩） |
 | 位图字幕（PGS/DVD） | ❌ 未测试 |
-| `release.yml` | ❌ 从未运行 |
+| `release.yml`（tag 触发、发布产物 + SHA256SUMS） | ✅ 已运行 |
 | 真实声卡输出（ALSA/Pulse/PipeWire/WASAPI） | ❌ 测试只用 `ao=null` |
 | 真实窗口 / OpenGL 渲染 | ❌ 只测了软件渲染 API；OpenGL render API 没有在 CI 里运行 |
 | FFmpeg n9.1 与 mpv 0.42 的长期兼容性 | 仅限编译通过与上述测试；不代表其它场景 |

@@ -44,6 +44,7 @@ jobs:
           inc = [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in targets.items()]
           inc += [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in android.items()]
           inc.append({"profile": "music", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
+          inc.append({"profile": "music", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
           print("matrix=" + json.dumps({"include": inc}))
           PY
 
@@ -170,7 +171,7 @@ jobs:
           EXPECT_HWDEC="$EXP" common/tests/run_smoke.sh ${{ matrix.profile }} "dist/$ID"
 
       - name: HTTP header / HLS test (network build)
-        if: matrix.network == '1'
+        if: matrix.network == '1' && startsWith(matrix.target, 'linux-')
         run: |
           mkdir -p dist/evidence
           EVIDENCE="$PWD/dist/evidence/header-evidence-$ID.txt" common/tests/header_test.sh "dist/$ID"
