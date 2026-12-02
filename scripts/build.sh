@@ -144,7 +144,7 @@ if ! stamp "ffmpeg-hw$HWDEC"; then
     FF_PLAT+=(--enable-cross-compile --target-os=mingw32 --arch="$FF_ARCH"
               --cross-prefix="$TRIPLE-" --cc="$TRIPLE-clang" --cxx="$TRIPLE-clang++"
               --ar=llvm-ar --nm=llvm-nm --ranlib=llvm-ranlib --strip=llvm-strip)
-    [ "$WITH_NETWORK" = 1 ] && FF_PLAT+=(--extra-libs="-lbcrypt -ladvapi32")
+    [ "$WITH_NETWORK" = 1 ] && FF_PLAT+=(--extra-libs="-lbcrypt -ladvapi32 -lws2_32")
   else
     FF_PLAT+=(--cc="$CC" --cxx="$CXX")
   fi
