@@ -11,8 +11,8 @@
 | Android 输出 | audiotrack AO | `vo=mediacodec_embed` 渲到宿主 Surface（无 GL render API） |
 
 ## 共同约束
-- LGPL：FFmpeg `--disable-gpl --disable-nonfree`，mpv `-Dgpl=false`。网络构建额外 `--enable-version3`（mbedTLS 为 Apache-2.0）。
-- 单个共享库 `libmpv.so` / `libmpv-2.dll`，FFmpeg、libplacebo、dav1d、mbedTLS 全部静态链入。
+- LGPL：FFmpeg `--disable-gpl --disable-nonfree`，mpv `-Dgpl=false`。Linux/Android 网络构建额外 `--enable-version3`（mbedTLS 为 Apache-2.0）；Windows 网络构建用系统 Schannel，不需要。
+- 单个共享库 `libmpv.so` / `libmpv-2.dll`，FFmpeg、libplacebo、dav1d、mbedTLS（Windows 用系统 Schannel）全部静态链入。
 - 只暴露 C client API（`mpv/client.h`；video 额外 `render.h`/`render_gl.h`）。无 Lua/JS/cplayer/libcurl/lcms2/libarchive。
 - 配置单一来源：`common/`（共享）+ `music/`、`video/`（overlay）+ `upstream.lock`（版本）。
 

@@ -10,7 +10,7 @@
 | **music** | 音乐播放器 | 音频解复用/解码（mp3、flac、ogg/vorbis/opus、wav、aac、m4a/alac、mka/webm、ape、wavpack…）+ 内嵌封面。**无视频解码器** |
 | **video** | 视频播放器 | music 全部 + h264 / hevc / vp8 / vp9 软解、av1（dav1d）、render API（OpenGL / 软件渲染，由宿主提供上下文）、硬解拷回 |
 
-FFmpeg / libplacebo / dav1d / zlib / mbedTLS 全部静态链入单个 `libmpv.so` / `libmpv-2.dll`；无 Lua / JS / cplayer / libcurl / OSC。
+FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 HTTPS 用系统 Schannel）全部静态链入单个 `libmpv.so` / `libmpv-2.dll`；无 Lua / JS / cplayer / libcurl / OSC。
 
 ## 优点
 - **平台**：Linux x86_64 / arm64、Windows x86_64 / arm64（llvm-mingw）、Android arm64-v8a / x86_64 / armeabi-v7a / x86（NDK r28c，16 KB 页对齐）。
@@ -27,7 +27,8 @@ FFmpeg / libplacebo / dav1d / zlib / mbedTLS 全部静态链入单个 `libmpv.so
 - music 不能解码视频；硬解只做拷回内存的 `-copy` 路径，无零拷贝。
 - Linux video 的 vaapi 是**链接时依赖** `libva.so.2` / `libva-drm.so.2`，没有 libva 的系统无法加载。
 - Linux 运行时动态依赖 `libasound` / `libpulse` / `libpipewire-0.3`（音频输出）。
-- 未验证：HTTPS 自定义 CA（需设 `tls-ca-file`，HLS 还需 `demuxer-lavf-o=ca_file=...`）、Android 真机播放、真实 GPU 上的硬解、真实声卡输出、位图字幕。CI 只做构建、冒烟解码和软件渲染测试。
+- HTTPS 使用系统信任库（Windows: Schannel；Linux/Android: mbedTLS 补丁，见 docs/header-streaming.md），不需要应用设置 `tls-ca-file`；Linux 已验证，Windows/Android 未验证。
+- 未验证：Android 真机播放、真实 GPU 上的硬解、真实声卡输出、位图字幕。CI 只做构建、冒烟解码和软件渲染测试。
 - 体积比最初估算大；少见的 bzip2 / lzma 封装可能不可用。
 
 ## 使用
@@ -74,7 +75,7 @@ Windows 需 PATH 中有 llvm-mingw；Android 需 NDK r28c 并设置 `ANDROID_NDK
 ## 版本与许可证
 mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1（见 `upstream.lock`）。
 
-LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，各许可证文本在包内 `LICENSES/`。`-net` 构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待。
+LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，各许可证文本在包内 `LICENSES/`。Linux/Android 的 `-net` 构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待；Windows 使用系统 Schannel，不受影响。
 FFmpeg 等静态链入，应用须动态链接 libmpv 并允许用户替换该库。这不是法律意见，分发前请自行核对。
 
 ## 更多文档

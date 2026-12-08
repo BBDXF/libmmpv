@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh <music|video> <linux-x86_64|linux-arm64|win-x86_64|win-arm64>
-# Env: HWDEC=0 (video: disable hardware decode, default 1), WITH_NETWORK=1 (http/https/HLS via mbedTLS), JOBS=n, USE_CCACHE=0, FORCE=1 (rebuild deps)
+# Env: HWDEC=0 (video: disable hardware decode, default 1), WITH_NETWORK=1 (http/https/HLS; TLS: Schannel on Windows, mbedTLS elsewhere), JOBS=n, USE_CCACHE=0, FORCE=1 (rebuild deps)
 # Output: dist/<profile>-<target>[-net]/ + dist/libmmpv-<profile>-<target>[-net].{tar.gz,zip}
 . "$(dirname "$0")/lib.sh"
 PROFILE=${1:?profile}; TARGET=${2:?target}
@@ -59,8 +59,8 @@ if [ "$PROFILE" = video ] && [ "$HWDEC" = 1 ] && [ "$ARCH" = x86_64 ] && [ "$OS"
   mark nvcodec
 fi
 
-# ---- mbedTLS (WITH_NETWORK=1) ------------------------------------------
-if [ "$WITH_NETWORK" = 1 ] && ! stamp mbedtls; then
+# ---- mbedTLS (WITH_NETWORK=1, not Windows: Schannel there) ------------------------------------------
+if [ "$WITH_NETWORK" = 1 ] && [ "$OS" != windows ] && ! stamp mbedtls; then
   log "mbedtls $MBEDTLS_VERSION"
   CM=(-G Ninja -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release
       -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DGEN_FILES=OFF
@@ -112,7 +112,10 @@ if ! stamp "ffmpeg-hw$HWDEC"; then
   # shellcheck disable=SC1091
   . "$ROOT/common/ffmpeg-common.sh"; . "$ROOT/$PROFILE/ffmpeg-$PROFILE.sh"
   FF_ARGS=("${FF_COMMON[@]}" "${FF_PROFILE[@]}")
-  if [ "$WITH_NETWORK" = 1 ]; then FF_ARGS+=("${FF_NETWORK[@]}"); else FF_ARGS+=(--disable-network); fi
+  if [ "$WITH_NETWORK" = 1 ]; then
+    FF_ARGS+=("${FF_NETWORK[@]}")
+    if [ "$OS" = windows ]; then FF_ARGS+=(--enable-schannel); else FF_ARGS+=(--enable-version3 --enable-mbedtls); fi
+  else FF_ARGS+=(--disable-network); fi
   # Android: no d3d11va/vaapi/nvdec; MediaCodec + JNI (see common/ffmpeg-android.sh).
   if [ "$OS" = android ]; then
     . "$ROOT/common/ffmpeg-android.sh"
@@ -144,7 +147,7 @@ if ! stamp "ffmpeg-hw$HWDEC"; then
     FF_PLAT+=(--enable-cross-compile --target-os=mingw32 --arch="$FF_ARCH"
               --cross-prefix="$TRIPLE-" --cc="$TRIPLE-clang" --cxx="$TRIPLE-clang++"
               --ar=llvm-ar --nm=llvm-nm --ranlib=llvm-ranlib --strip=llvm-strip)
-    [ "$WITH_NETWORK" = 1 ] && FF_PLAT+=(--extra-libs="-lbcrypt -ladvapi32 -lws2_32")
+    [ "$WITH_NETWORK" = 1 ] && FF_PLAT+=(--extra-libs="-lws2_32 -lsecur32 -lcrypt32 -lncrypt")
   else
     FF_PLAT+=(--cc="$CC" --cxx="$CXX")
   fi

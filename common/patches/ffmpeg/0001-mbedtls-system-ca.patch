@@ -1,0 +1,67 @@
+diff --git a/libavformat/tls_mbedtls.c b/libavformat/tls_mbedtls.c
+index 211652d..6260464 100644
+--- a/libavformat/tls_mbedtls.c
++++ b/libavformat/tls_mbedtls.c
+@@ -44,6 +44,49 @@
+ #include "libavutil/avstring.h"
+ #include "libavutil/random_seed.h"
+ 
++#include <stdlib.h>
++#include <unistd.h>
++#include <sys/stat.h>
++
++/* libmmpv: load the system CA bundle (no ca_file set). Returns 1 if anything was loaded. */
++static int load_system_ca(void *log, mbedtls_x509_crt *crt)
++{
++    static const char *const files[] = {
++        "/etc/ssl/certs/ca-certificates.crt",           // Debian/Ubuntu/Arch
++        "/etc/pki/tls/certs/ca-bundle.crt",             // RHEL/Fedora
++        "/etc/ssl/ca-bundle.pem",                       // openSUSE
++        "/etc/ssl/cert.pem",                            // Alpine/macOS
++        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
++        NULL
++    };
++    const char *env_file = getenv("SSL_CERT_FILE");
++    const char *env_dir  = getenv("SSL_CERT_DIR");
++    int loaded = 0, i;
++    struct stat st;
++
++    if (env_file && *env_file && mbedtls_x509_crt_parse_file(crt, env_file) >= 0)
++        loaded = 1;
++    if (env_dir && *env_dir) {
++        char *d = av_strdup(env_dir), *save = NULL, *tok;
++        for (tok = d ? av_strtok(d, ":", &save) : NULL; tok; tok = av_strtok(NULL, ":", &save))
++            if (mbedtls_x509_crt_parse_path(crt, tok) >= 0)
++                loaded = 1;
++        av_free(d);
++    }
++    if (loaded)
++        return 1;
++    for (i = 0; files[i]; i++)
++        if (access(files[i], R_OK) == 0 && mbedtls_x509_crt_parse_file(crt, files[i]) >= 0)
++            return 1;
++    // Android read-only system store (directory of PEM files)
++    if (stat("/system/etc/security/cacerts", &st) == 0 && S_ISDIR(st.st_mode) &&
++        mbedtls_x509_crt_parse_path(crt, "/system/etc/security/cacerts") >= 0)
++        return 1;
++    av_log(log, AV_LOG_DEBUG, "system CA lookup failed\n");
++    return 0;
++}
++
++
+ static int mbedtls_x509_fingerprint(char *cert_buf, size_t cert_sz, char **fingerprint)
+ {
+     unsigned char md[32];
+@@ -555,6 +598,12 @@ static int tls_open(URLContext *h, const char *uri, int flags, AVDictionary **op
+             av_log(h, AV_LOG_ERROR, "mbedtls_x509_crt_parse_file for CA cert returned %d\n", ret);
+             goto fail;
+         }
++    } else if (shr->verify) {
++        // libmmpv: no ca_file configured -> use the system trust store like curl/Go do.
++        if (!load_system_ca(h, &tls_ctx->ca_cert))
++            av_log(h, AV_LOG_ERROR, "No system CA bundle found (tried SSL_CERT_FILE, SSL_CERT_DIR, "
++                   "/etc/ssl/certs, /etc/pki/tls/certs, /system/etc/security/cacerts); "
++                   "certificate verification will fail. Set the ca_file option / SSL_CERT_FILE.\n");
+     }
+ 
+     // load own certificate

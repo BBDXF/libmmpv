@@ -33,10 +33,11 @@ FF_AUDIO=(
   --enable-parser=mjpeg,png
 )
 
-# Added when WITH_NETWORK=1 (http/https/HLS). mbedTLS is Apache-2.0, which is only
-# compatible with (L)GPLv3, hence --enable-version3 in that configuration.
+# Added when WITH_NETWORK=1 (http/https/HLS). TLS backend is chosen per OS in build.sh:
+# Windows = Schannel (system store, no extra licence), Linux/Android = mbedTLS (Apache-2.0,
+# needs --enable-version3) with a patched system-CA fallback (common/patches/ffmpeg).
 FF_NETWORK=(
-  --enable-network --enable-version3 --enable-mbedtls
+  --enable-network
   --enable-protocol=http,https,tcp,tls,crypto,data,httpproxy
   --enable-demuxer=hls,mpegts
   --enable-parser=ac3

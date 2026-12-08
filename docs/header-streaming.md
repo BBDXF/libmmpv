@@ -1,6 +1,6 @@
 # 在线流 + 自定义 HTTP Header
 
-构建需 `WITH_NETWORK=1`（http/https/tcp/tls/crypto/hls/mpegts + mbedTLS）。默认关闭网络。
+构建需 `WITH_NETWORK=1`（http/https/tcp/tls/crypto/hls/mpegts + TLS：Windows Schannel / Linux、Android mbedTLS）。默认关闭网络。
 
 ## 用法（C）
 见 `examples/play_with_headers.c`。
@@ -20,11 +20,10 @@
 - `stream/stream_lavf.c:156` `mp_setup_av_network_options`：`referrer` → `Referer: x\r\n`；`http-header-fields` 每项追加 `\r\n`，合并成 FFmpeg 的 `headers` 选项；同时设置 `user_agent`、`cookies`、`tls_verify`、`ca_file`、`http_proxy`。
 - `libavformat/aviobuf.c:962` `ffio_copy_url_options` 把 `headers`/`user_agent`/`cookies`/`http_proxy`/`referer`/`rw_timeout`/`icy` 复制给 HLS 的子请求；
   `libavformat/hls.c` 用同一份 `avio_opts` 请求子 playlist（≈1676）、分片（≈1682）、AES key（≈1607）。**所以 header 会传给分片和 key。**
-- **限制**：`tls_verify`/`ca_file`/`cert_file` **不**在该复制列表里。HTTPS+HLS 的子请求若依赖自定义 CA，
-  用 `demuxer-lavf-o=ca_file=/path/ca.pem`：mpv 的 `nested_io_open`（`demux/demux_lavf.c:992`）默认
-  `demuxer-lavf-propagate-opts=yes`，会把 `demuxer-lavf-o` 注入嵌套请求。无需改 FFmpeg。
-- mbedTLS 只有设置了 `ca_file` 才会加载 CA（`libavformat/tls_mbedtls.c:553`）；没有系统证书回退。
-  所以 HTTPS 必须设置 `tls-ca-file`（Linux: `/etc/ssl/certs/ca-certificates.crt`；Windows：自带 `cacert.pem`）。
+- `tls_verify`/`ca_file`/`cert_file` 不在该复制列表里，但已不是问题：未设置 `ca_file` 时，每个 TLS 连接（含 HLS 子请求）都加载同一套系统默认 CA。
+  Windows 用 Schannel（系统证书库）；Linux/Android 的 mbedTLS 经补丁 `common/patches/ffmpeg/0001-mbedtls-system-ca.patch`
+  依次读 `SSL_CERT_FILE`、`SSL_CERT_DIR`、常见 bundle 路径、Android `/system/etc/security/cacerts`；都找不到则报 “No system CA bundle found”。
+  应用无需设置 `tls-ca-file`；显式设置时仍以其为准。自定义 CA 仍可用 `tls-ca-file`（HLS 需再加 `demuxer-lavf-o=ca_file=...`）。
 - 中途修改：header 在每次打开连接时读取；已建立的连接不会改变。切换 header 请重新 `loadfile`。
 
 ## CI 证据
