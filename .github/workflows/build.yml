@@ -45,6 +45,8 @@ jobs:
           inc += [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in android.items()]
           inc.append({"profile": "music", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
           inc.append({"profile": "music", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
+          # Android net (https via static mbedTLS): music profile, all four ABIs.
+          inc += [{"profile": "music", "target": t, "runner": r, "network": "1"} for t, r in android.items()]
           print("matrix=" + json.dumps({"include": inc}))
           PY
 
@@ -144,6 +146,13 @@ jobs:
           echo "OK: e_machine=$ARCH ($ABI)"
           echo "== NEEDED:"
           $ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf -d "$LIB" | grep NEEDED | sed 's/^/   /'
+          # C++ runtime is linked statically (cross files: -Wl,-Bstatic -lc++ -Wl,-Bdynamic):
+          # libplacebo's convert.cc must not leave the C++ runtime undefined, otherwise
+          # dlopen fails on devices whose loader namespace has no libc++_shared.so.
+          UNDEF_CXX=$($ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf -sW "$LIB" | grep ' UND ' | \
+            grep -E '__gxx_personality|__ndk1|_ZSt|__cxa_(begin_catch|throw|call_once|cleanup|adjust|rethrow|recursive)' || true)
+          [ -z "$UNDEF_CXX" ] || { echo "undefined C++ runtime symbols (want none):"; echo "$UNDEF_CXX"; exit 1; }
+          echo "OK: no undefined C++ runtime symbols (static libc++)"
           # 16 KB page alignment: every PT_LOAD's ALIGN field (last col) must be 0x4000
           $ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf -lW "$LIB" | awk '
             $1=="LOAD" { a=$NF; if (a != "0x4000") { bad=1; print "PT_LOAD align="a" (want 0x4000):", $0 } }
