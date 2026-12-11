@@ -45,6 +45,8 @@ jobs:
           inc += [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in android.items()]
           inc.append({"profile": "music", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
           inc.append({"profile": "music", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
+          # Android net (https via static mbedTLS): music profile, all four ABIs.
+          inc += [{"profile": "music", "target": t, "runner": r, "network": "1"} for t, r in android.items()]
           print("matrix=" + json.dumps({"include": inc}))
           PY
 
