@@ -19,7 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 - **LGPL** build (`-Dgpl=false`, FFmpeg `--disable-gpl --disable-nonfree`).
 - **Exports only `mpv_*` symbols** (54); the Windows DLL depends only on system DLLs, no `libc++.dll`.
 - **Hardware decode (video, copy-back)**: Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`, Linux `vaapi-copy` / `nvdec-copy`; the host sets `hwdec=auto-copy`.
-- **Network build** (`-net`): http / https / HLS, custom HTTP headers, User-Agent, Referer, Cookie. HTTPS trusts the **system certificate store** (Windows: Schannel; Linux/Android: a patched mbedTLS that loads `SSL_CERT_FILE` / `SSL_CERT_DIR` and the usual distro bundles), so applications do not need to set `tls-ca-file`.
+- **Network build** (`-net`): http / https / HLS, custom HTTP headers, User-Agent, Referer, Cookie. HTTPS trusts the **system certificate store** (Windows: Schannel; Linux/Android: a patched mbedTLS that loads `SSL_CERT_FILE` / `SSL_CERT_DIR` and the usual distro bundles), so applications do not need to set `tls-ca-file`. On Linux/Android the system store loads **in addition to** `ca_file` / `tls-ca-file` (merge, not replace), so an app-supplied CA file (e.g. a bundled root) never drops the system CAs.
 - **Small** (stripped): music linux-x86_64 about 6.3 MB (2.6 MB gzip), video about 10–17 MB; see [docs/size-budget.md](docs/size-budget.md).
 - Android: `audiotrack` for music, `vo=mediacodec_embed` + `hwdec=mediacodec` for video (no GL render API).
 

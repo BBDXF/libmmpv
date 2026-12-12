@@ -19,7 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 - **LGPL** 构建（`-Dgpl=false`、FFmpeg `--disable-gpl --disable-nonfree`）。
 - **只导出 `mpv_*` 符号**（54 个）；Windows DLL 只依赖系统 DLL，无 `libc++.dll`。
 - **硬解（video，拷回方式）**：Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`，Linux `vaapi-copy` / `nvdec-copy`；需宿主设置 `hwdec=auto-copy`。
-- **网络版**（`-net`）：http / https / HLS，支持自定义 HTTP header、User-Agent、Referer、Cookie。
+- **网络版**（`-net`）：http / https / HLS，支持自定义 HTTP header、User-Agent、Referer、Cookie。HTTPS 信任系统证书库（Windows: Schannel；Linux/Android: mbedTLS 补丁）；Linux/Android 上系统库与 `ca_file` / `tls-ca-file` **合并**加载（merge，非替换），应用自带的 CA 文件（如内置根证书）不会丢掉系统 CA。
 - **体积小**（strip 后）：music linux-x86_64 约 6.3 MB（gzip 2.6 MB），video 约 10–17 MB；详见 [docs/size-budget.md](docs/size-budget.md)。
 - Android：音乐用 `audiotrack`，视频用 `vo=mediacodec_embed` + `hwdec=mediacodec`（无 GL render API）。
 
