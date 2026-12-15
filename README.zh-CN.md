@@ -19,7 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 - **LGPL** 构建（`-Dgpl=false`、FFmpeg `--disable-gpl --disable-nonfree`）。
 - **只导出 `mpv_*` 符号**（54 个）；Windows DLL 只依赖系统 DLL，无 `libc++.dll`。
 - **硬解（video，拷回方式）**：Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`，Linux `vaapi-copy` / `nvdec-copy`；需宿主设置 `hwdec=auto-copy`。
-- **网络版**（`-net`）：http / https / HLS，支持自定义 HTTP header、User-Agent、Referer、Cookie。HTTPS 信任系统证书库（Windows: Schannel；Linux/Android: mbedTLS 补丁）；Linux/Android 上系统库与 `ca_file` / `tls-ca-file` **合并**加载（merge，非替换），应用自带的 CA 文件（如内置根证书）不会丢掉系统 CA。
+- **网络内建**（无 `-net` 变体）：http / https / HLS，支持自定义 HTTP header、User-Agent、Referer、Cookie。HTTPS 信任系统证书库（Windows: Schannel；Linux/Android: mbedTLS 补丁）；Linux/Android 上系统库与 `ca_file` / `tls-ca-file` **合并**加载（merge，非替换），应用自带的 CA 文件（如内置根证书）不会丢掉系统 CA。
 - **体积小**（strip 后）：music linux-x86_64 约 6.3 MB（gzip 2.6 MB），video 约 10–17 MB；详见 [docs/size-budget.md](docs/size-budget.md)。
 - Android：音乐用 `audiotrack`，视频用 `vo=mediacodec_embed` + `hwdec=mediacodec`（无 GL render API）。
 
@@ -34,7 +34,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 - 体积比最初估算大；少见的 bzip2 / lzma 封装可能不可用。
 
 ## 使用
-从 [GitHub Releases](https://github.com/BBDXF/libmmpv/releases) 下载预编译包 `libmmpv-<profile>-<target>[-net]`（tar.gz / zip，附 `SHA256SUMS`）。
+从 [GitHub Releases](https://github.com/BBDXF/libmmpv/releases) 下载预编译包 `libmmpv-<profile>-<target>`（tar.gz / zip，附 `SHA256SUMS`；网络内建，自 v0.1.4 起无 `-net` 后缀）。
 `profile` ∈ `music|video`，`target` ∈ `linux-x86_64|linux-arm64|win-x86_64|win-arm64|android-arm64|android-x86_64|android-armv7|android-x86`。
 
 ```
@@ -62,22 +62,23 @@ int main(void) {
     mpv_terminate_destroy(h);
 }
 ```
-- **HTTP header**（需 `-net` 包）：在 `loadfile` 前用 node 字符串数组设置 `http-header-fields`，值里的逗号无需转义；`user-agent` / `referrer` / `cookies` 同理。
+- **HTTP header**（内建）：在 `loadfile` 前用 node 字符串数组设置 `http-header-fields`，值里的逗号无需转义；`user-agent` / `referrer` / `cookies` 同理。
   完整示例见 [examples/play_with_headers.c](examples/play_with_headers.c) 与 [docs/header-streaming.md](docs/header-streaming.md)。
 - **Android**：`System.loadLibrary("mpv")` 触发 `JNI_OnLoad` 注册 JavaVM；音乐设 `ao=audiotrack`；视频设 `vo=mediacodec_embed`、`hwdec=mediacodec`，并把 Surface 地址（`intptr_t`）传给 `wid`。
 
 ### 自行构建
 ```bash
 scripts/build.sh <music|video> <target>                  # → dist/libmmpv-<profile>-<target>.tar.gz
-WITH_NETWORK=1 scripts/build.sh music linux-x86_64       # 网络版；HWDEC=0 可关闭 video 硬解
+WITH_NETWORK=0 scripts/build.sh music linux-x86_64       # 网络默认内建；HWDEC=0 可关闭 video 硬解
 ```
+网络对每个 target 默认内建（`WITH_NETWORK=0` 可去掉；手动构建可用 `LEGACY_NET_ID=1` 恢复旧的 `-net` ID 后缀）。
 依赖：Linux 需 `nasm cmake ninja-build pkg-config python3 meson(>=1.3)` 及 `libasound2-dev libpulse-dev libpipewire-0.3-dev`；
 Windows 需 PATH 中有 llvm-mingw；Android 需 NDK r28c 并设置 `ANDROID_NDK`。也可直接用仓库的 `build` workflow。
 
 ## 版本与许可证
 mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1（见 `upstream.lock`）。
 
-LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，各许可证文本在包内 `LICENSES/`。Linux/Android 的 `-net` 构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待；Windows 使用系统 Schannel，不受影响。
+LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，各许可证文本在包内 `LICENSES/`。Linux/Android 的构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待；Windows 使用系统 Schannel，不受影响。
 FFmpeg 等静态链入，应用须动态链接 libmpv 并允许用户替换该库。这不是法律意见，分发前请自行核对。
 
 ## 更多文档

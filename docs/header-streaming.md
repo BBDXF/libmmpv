@@ -1,6 +1,6 @@
 # 在线流 + 自定义 HTTP Header
 
-构建需 `WITH_NETWORK=1`（http/https/tcp/tls/crypto/hls/mpegts + TLS：Windows Schannel / Linux、Android mbedTLS）。默认关闭网络。
+网络内建：`WITH_NETWORK=1` 为默认（http/https/tcp/tls/crypto/hls/mpegts + TLS：Windows Schannel / Linux、Android mbedTLS）；`WITH_NETWORK=0` 构建无网络版本。
 
 ## 用法（C）
 见 `examples/play_with_headers.c`。
@@ -27,7 +27,7 @@
 - 中途修改：header 在每次打开连接时读取；已建立的连接不会改变。切换 header 请重新 `loadfile`。
 
 ## CI 证据
-network 构建的 job 会跑 `common/tests/header_test.sh`：本地 HTTP 服务器记录每个请求的 header，
+每个 Linux 构建的 job 都会跑 `common/tests/header_test.sh`：本地 HTTP 服务器记录每个请求的 header，
 断言 mp3、HLS playlist、HLS 分片、AES-128 key 请求均带 `X-Test-Token`/`User-Agent`/`Referer`。证据文件作为 artifact 上传。
 
 ## 重要：music 构建只有音频

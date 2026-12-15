@@ -19,7 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 - **LGPL** build (`-Dgpl=false`, FFmpeg `--disable-gpl --disable-nonfree`).
 - **Exports only `mpv_*` symbols** (54); the Windows DLL depends only on system DLLs, no `libc++.dll`.
 - **Hardware decode (video, copy-back)**: Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`, Linux `vaapi-copy` / `nvdec-copy`; the host sets `hwdec=auto-copy`.
-- **Network build** (`-net`): http / https / HLS, custom HTTP headers, User-Agent, Referer, Cookie. HTTPS trusts the **system certificate store** (Windows: Schannel; Linux/Android: a patched mbedTLS that loads `SSL_CERT_FILE` / `SSL_CERT_DIR` and the usual distro bundles), so applications do not need to set `tls-ca-file`. On Linux/Android the system store loads **in addition to** `ca_file` / `tls-ca-file` (merge, not replace), so an app-supplied CA file (e.g. a bundled root) never drops the system CAs.
+- **Network built in** (no `-net` variant): http / https / HLS, custom HTTP headers, User-Agent, Referer, Cookie. HTTPS trusts the **system certificate store** (Windows: Schannel; Linux/Android: a patched mbedTLS that loads `SSL_CERT_FILE` / `SSL_CERT_DIR` and the usual distro bundles), so applications do not need to set `tls-ca-file`. On Linux/Android the system store loads **in addition to** `ca_file` / `tls-ca-file` (merge, not replace), so an app-supplied CA file (e.g. a bundled root) never drops the system CAs.
 - **Small** (stripped): music linux-x86_64 about 6.3 MB (2.6 MB gzip), video about 10–17 MB; see [docs/size-budget.md](docs/size-budget.md).
 - Android: `audiotrack` for music, `vo=mediacodec_embed` + `hwdec=mediacodec` for video (no GL render API).
 
@@ -34,7 +34,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 - Larger than first estimated; rare bzip2 / lzma containers may not work.
 
 ## Usage
-Download a prebuilt package `libmmpv-<profile>-<target>[-net]` (tar.gz / zip, with `SHA256SUMS`) from [GitHub Releases](https://github.com/BBDXF/libmmpv/releases).
+Download a prebuilt package `libmmpv-<profile>-<target>` (tar.gz / zip, with `SHA256SUMS`; network built in, no `-net` suffix since v0.1.4) from [GitHub Releases](https://github.com/BBDXF/libmmpv/releases).
 `profile` ∈ `music|video`, `target` ∈ `linux-x86_64|linux-arm64|win-x86_64|win-arm64|android-arm64|android-x86_64|android-armv7|android-x86`.
 
 ```
@@ -62,22 +62,23 @@ int main(void) {
     mpv_terminate_destroy(h);
 }
 ```
-- **HTTP headers** (needs a `-net` package): before `loadfile`, set `http-header-fields` as a node string array (commas in values need no escaping); `user-agent` / `referrer` / `cookies` work the same way.
+- **HTTP headers** (built in): before `loadfile`, set `http-header-fields` as a node string array (commas in values need no escaping); `user-agent` / `referrer` / `cookies` work the same way.
   See [examples/play_with_headers.c](examples/play_with_headers.c) and [docs/header-streaming.md](docs/header-streaming.md).
 - **Android**: `System.loadLibrary("mpv")` runs `JNI_OnLoad`, which registers the JavaVM; set `ao=audiotrack` for music; for video set `vo=mediacodec_embed`, `hwdec=mediacodec` and pass the Surface address (`intptr_t`) as `wid`.
 
 ### Building from source
 ```bash
 scripts/build.sh <music|video> <target>                  # → dist/libmmpv-<profile>-<target>.tar.gz
-WITH_NETWORK=1 scripts/build.sh music linux-x86_64       # network build; HWDEC=0 disables video hardware decode
+WITH_NETWORK=0 scripts/build.sh music linux-x86_64       # network built in by default; HWDEC=0 disables video hardware decode
 ```
+Network is built in for every target (`WITH_NETWORK=0` drops it; `LEGACY_NET_ID=1` restores the old `-net` ID suffix for manual builds).
 Requirements: Linux needs `nasm cmake ninja-build pkg-config python3 meson(>=1.3)` plus `libasound2-dev libpulse-dev libpipewire-0.3-dev`;
 Windows needs llvm-mingw on PATH; Android needs NDK r28c with `ANDROID_NDK` set. The repository's `build` workflow does all of this too.
 
 ## Versions and licences
 mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1 (see `upstream.lock`).
 
-LGPL-2.1+ (mpv, FFmpeg, libplacebo), dav1d BSD-2-Clause; licence texts are in `LICENSES/` inside each package. The Linux/Android `-net` builds are treated as **LGPL-3.0+** because of mbedTLS (Apache-2.0); Windows uses the system Schannel and is not affected.
+LGPL-2.1+ (mpv, FFmpeg, libplacebo), dav1d BSD-2-Clause; licence texts are in `LICENSES/` inside each package. The Linux/Android builds are treated as **LGPL-3.0+** because of mbedTLS (Apache-2.0); Windows uses the system Schannel and is not affected.
 FFmpeg and friends are statically linked, so applications must link libmpv dynamically and let users replace it. This is not legal advice; check before distributing.
 
 ## More documentation
