@@ -1,0 +1,12 @@
+# Linux VA-API hardware decode for the video profile. This file is read by
+# build.sh (mpv-$PROFILE-$OS.options) only when PROFILE=video and OS=linux, so
+# music/Windows/Android are untouched.
+#
+# Overrides the -Dvaapi=disabled defaults in common/mpv-common.options.
+# mpv's vaapi-copy path opens --vaapi-device directly (default /dev/dri/renderD128)
+# and bypasses FFmpeg's renderD enumeration, so a vgem-backed render node is hit
+# with no extra config. -Ddrm (libdrm) is a hard dependency of vaapi-drm; the drm
+# component also needs libdisplay-info (install libdisplay-info-dev in CI).
+-Dvaapi=enabled
+-Dvaapi-drm=enabled
+-Ddrm=enabled

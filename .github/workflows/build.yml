@@ -69,7 +69,7 @@ jobs:
           sudo apt-get update
           PKGS="nasm cmake ninja-build pkg-config python3-pip ccache zip xz-utils curl"
           case "${{ matrix.target }}" in
-            linux-*) PKGS="$PKGS libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev ffmpeg" ;;
+            linux-*) PKGS="$PKGS libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev libdisplay-info-dev ffmpeg" ;;
           esac
           sudo apt-get install -y --no-install-recommends $PKGS
           python3 -m pip install --user --break-system-packages meson
