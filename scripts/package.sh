@@ -2,8 +2,10 @@
 # package.sh <profile> <target>  - strip, collect headers/licences, write SIZES.md + SHA256SUMS, archive.
 . "$(dirname "$0")/lib.sh"
 PROFILE=${1:?}; TARGET=${2:?}; parse_target "$TARGET"
-WITH_NETWORK=${WITH_NETWORK:-0}
-ID="$PROFILE-$TARGET"; [ "$WITH_NETWORK" = 1 ] && ID="$ID-net"
+WITH_NETWORK=${WITH_NETWORK:-1}
+# Same ID rule as build.sh: no -net suffix (net built in); LEGACY_NET_ID=1 restores the old
+# `-net` naming for manual net builds.
+ID="$PROFILE-$TARGET"; [ "$WITH_NETWORK" = 1 ] && [ "${LEGACY_NET_ID:-0}" = 1 ] && ID="$ID-net"
 STAGE="$ROOT/build/$ID/stage"; OUT="$ROOT/dist/$ID"
 rm -rf "$OUT"; mkdir -p "$OUT/include/mpv" "$OUT/LICENSES"
 STRIP=strip; NM=nm

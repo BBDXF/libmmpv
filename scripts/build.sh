@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# build.sh <music|video> <linux-x86_64|linux-arm64|win-x86_64|win-arm64>
-# Env: HWDEC=0 (video: disable hardware decode, default 1), WITH_NETWORK=1 (http/https/HLS; TLS: Schannel on Windows, mbedTLS elsewhere), JOBS=n, USE_CCACHE=0, FORCE=1 (rebuild deps)
-# Output: dist/<profile>-<target>[-net]/ + dist/libmmpv-<profile>-<target>[-net].{tar.gz,zip}
+# build.sh <music|video> <linux-x86_64|linux-arm64|win-x86_64|win-arm64|android-*>
+# Env: HWDEC=0 (video: disable hardware decode, default 1), WITH_NETWORK=0 (network-less build;
+#      network is built in by default: http/https/HLS, TLS: Schannel on Windows, mbedTLS
+#      elsewhere), LEGACY_NET_ID=1 (old `-net` ID suffix for manual net builds), JOBS=n,
+#      USE_CCACHE=0, FORCE=1 (rebuild deps)
+# Output: dist/<profile>-<target>/ + dist/libmmpv-<profile>-<target>.{tar.gz,zip}
 . "$(dirname "$0")/lib.sh"
 PROFILE=${1:?profile}; TARGET=${2:?target}
 check_profile "$PROFILE"; parse_target "$TARGET"
-WITH_NETWORK=${WITH_NETWORK:-0}; export WITH_NETWORK
+WITH_NETWORK=${WITH_NETWORK:-1}; export WITH_NETWORK   # net built in for every target
 HWDEC=${HWDEC:-1}; export HWDEC   # video profile only: hardware decode (copy-back) paths
 JOBS=${JOBS:-$(nproc)}
-ID="$PROFILE-$TARGET"; [ "$WITH_NETWORK" = 1 ] && ID="$ID-net"
+# ID is <profile>-<target> with no -net suffix (net is built in); LEGACY_NET_ID=1 restores the
+# old `-net` naming for manual net builds.
+ID="$PROFILE-$TARGET"; [ "$WITH_NETWORK" = 1 ] && [ "${LEGACY_NET_ID:-0}" = 1 ] && ID="$ID-net"
 BUILD="$ROOT/build/$ID"; PREFIX="$BUILD/prefix"; STAGE="$BUILD/stage"
 mkdir -p "$PREFIX/lib/pkgconfig"
 export ID BUILD PREFIX STAGE PROFILE TARGET OS ARCH TRIPLE

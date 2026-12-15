@@ -2,7 +2,7 @@
 # fetch.sh <profile>  - shallow-clone the pinned upstream sources into build/src
 . "$(dirname "$0")/lib.sh"
 PROFILE=${1:?profile}; check_profile "$PROFILE"
-WITH_NETWORK=${WITH_NETWORK:-0}
+WITH_NETWORK=${WITH_NETWORK:-1}   # net built in by default; mbedtls source only fetched with it
 mkdir -p "$SRC_DIR"
 
 clone() { # name url tag [submodules]

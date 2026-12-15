@@ -36,35 +36,31 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           arm = os.environ.get("PRIVATE") != "true" or os.environ.get("ENABLE_ARM64") == "1"
+          # Exactly two artifacts per target: music + video. Network (http/https/HLS, TLS) is
+          # built in for BOTH -- video needs it for https sites like bilibili (mbedTLS on
+          # Linux/Android, Schannel on Windows) -- so there is no separate -net variant.
           targets = {"linux-x86_64": "ubuntu-latest", "win-x86_64": "ubuntu-latest", "win-arm64": "ubuntu-latest"}
           # Android: four ABIs (arm64-v8a, x86_64, armeabi-v7a, x86). Cross-compiled on ubuntu with
           # the NDK; no emulator, so only build/ELF checks (no runtime).
           android = {"android-arm64": "ubuntu-latest", "android-x86_64": "ubuntu-latest", "android-armv7": "ubuntu-latest", "android-x86": "ubuntu-latest"}
           if arm: targets["linux-arm64"] = "ubuntu-24.04-arm"
-          inc = [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in targets.items()]
-          inc += [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in android.items()]
-          inc.append({"profile": "music", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
-          inc.append({"profile": "music", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
-          # Desktop video + net (https/mbedTLS): bilibili etc. need TLS; v0.1.3 video tag.
-          inc.append({"profile": "video", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
-          inc.append({"profile": "video", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
-          # Android net (https via static mbedTLS): music profile, all four ABIs.
-          inc += [{"profile": "music", "target": t, "runner": r, "network": "1"} for t, r in android.items()]
+          inc = [{"profile": p, "target": t, "runner": r} for p in ("music", "video") for t, r in targets.items()]
+          inc += [{"profile": p, "target": t, "runner": r} for p in ("music", "video") for t, r in android.items()]
           print("matrix=" + json.dumps({"include": inc}))
           PY
 
   build:
     needs: plan
-    name: ${{ matrix.profile }} / ${{ matrix.target }}${{ matrix.network == '1' && ' / net' || '' }}
+    name: ${{ matrix.profile }} / ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      WITH_NETWORK: ${{ matrix.network }}
+      WITH_NETWORK: 1   # built in for every artifact (TLS: Schannel on Windows, mbedTLS elsewhere)
       HWDEC: ${{ inputs.hwdec || '1' }}
-      ID: ${{ matrix.profile }}-${{ matrix.target }}${{ matrix.network == '1' && '-net' || '' }}
+      ID: ${{ matrix.profile }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
 
@@ -109,7 +105,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: build/src
-          key: src-${{ hashFiles('upstream.lock') }}-${{ matrix.profile }}-${{ matrix.network }}
+          key: src-${{ hashFiles('upstream.lock') }}-${{ matrix.profile }}
       - uses: actions/cache@v4
         if: startsWith(matrix.target, 'linux-')
         with:
@@ -182,8 +178,8 @@ jobs:
           fi
           EXPECT_HWDEC="$EXP" common/tests/run_smoke.sh ${{ matrix.profile }} "dist/$ID"
 
-      - name: HTTP header / HLS test (network build)
-        if: matrix.network == '1' && startsWith(matrix.target, 'linux-')
+      - name: HTTP header / HLS test
+        if: startsWith(matrix.target, 'linux-')
         run: |
           mkdir -p dist/evidence
           EVIDENCE="$PWD/dist/evidence/header-evidence-$ID.txt" common/tests/header_test.sh "dist/$ID"
