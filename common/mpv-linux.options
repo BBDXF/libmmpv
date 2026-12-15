@@ -2,3 +2,10 @@
 -Dalsa=enabled
 -Dpulse=enabled
 -Dpipewire=enabled
+# VA-API hardware decode (override common/mpv-common.options's -Dvaapi=disabled).
+# mpv's vaapi-copy path opens --vaapi-device directly (default /dev/dri/renderD128)
+# and bypasses FFmpeg's renderD enumeration, so a vgem-backed render node is hit
+# with no extra config. -Ddrm (libdrm) is a hard dependency of vaapi-drm.
+-Dvaapi=enabled
+-Dvaapi-drm=enabled
+-Ddrm=enabled
