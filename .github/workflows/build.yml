@@ -45,6 +45,9 @@ jobs:
           inc += [{"profile": p, "target": t, "runner": r, "network": "0"} for p in ("music", "video") for t, r in android.items()]
           inc.append({"profile": "music", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
           inc.append({"profile": "music", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
+          # Desktop video + net (https/mbedTLS): bilibili etc. need TLS; v0.1.3 video tag.
+          inc.append({"profile": "video", "target": "linux-x86_64", "runner": "ubuntu-latest", "network": "1"})
+          inc.append({"profile": "video", "target": "win-x86_64", "runner": "ubuntu-latest", "network": "1"})
           # Android net (https via static mbedTLS): music profile, all four ABIs.
           inc += [{"profile": "music", "target": t, "runner": r, "network": "1"} for t, r in android.items()]
           print("matrix=" + json.dumps({"include": inc}))
