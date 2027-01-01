@@ -19,6 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 - **LGPL** 构建（`-Dgpl=false`、FFmpeg `--disable-gpl --disable-nonfree`）。
 - **只导出 `mpv_*` 符号**（54 个）；Windows DLL 只依赖系统 DLL，无 `libc++.dll`。
 - **硬解（video，拷回方式）**：Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`，Linux `vaapi-copy` / `nvdec-copy`；需宿主设置 `hwdec=auto-copy`。
+- **零拷贝硬解（Linux video）**：VA-API dmabuf → EGL image → GL texture（`hwdec=vaapi`）；宿主拥有 EGL GL context（render API）并传入 DRM render node fd。libEGL **不是**链接时依赖——mpv 的 14 个直接 EGL 入口点经惰性 `dlopen("libEGL.so.1")` 垫片转发，无 libEGL 的无头系统也能加载（audio-only 与 `vaapi-copy` 不受影响，零拷贝探测自动退回）。
 - **网络内建**（无 `-net` 变体）：http / https / HLS，支持自定义 HTTP header、User-Agent、Referer、Cookie。HTTPS 信任系统证书库（Windows: Schannel；Linux/Android: mbedTLS 补丁）；Linux/Android 上系统库与 `ca_file` / `tls-ca-file` **合并**加载（merge，非替换），应用自带的 CA 文件（如内置根证书）不会丢掉系统 CA。
 - **体积小**（strip 后）：music linux-x86_64 约 6.3 MB（gzip 2.6 MB），video 约 10–17 MB；详见 [docs/size-budget.md](docs/size-budget.md)。
 - Android：音乐用 `audiotrack`，视频用 `vo=mediacodec_embed` + `hwdec=mediacodec`（无 GL render API）。
@@ -26,7 +27,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 ## 限制
 - 无文本字幕（srt/ass/vtt）与 OSD 文字：libass 被替换为空桩。
 - 不支持 macOS / iOS。
-- music 不能解码视频；硬解只做拷回内存的 `-copy` 路径，无零拷贝。
+- music 不能解码视频；硬解拷回方式（`-copy`）在 Windows/Android 上唯一，Linux video 另有 EGL interop 零拷贝（见优点）。
 - Linux video 的 vaapi 是**链接时依赖** `libva.so.2` / `libva-drm.so.2`，没有 libva 的系统无法加载。
 - Linux 运行时动态依赖 `libasound` / `libpulse` / `libpipewire-0.3`（音频输出）。
 - HTTPS 使用系统信任库（Windows: Schannel；Linux/Android: mbedTLS 补丁，见 docs/header-streaming.md），不需要应用设置 `tls-ca-file`；Linux 已验证，Windows/Android 未验证。

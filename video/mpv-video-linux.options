@@ -1,6 +1,6 @@
-# Linux VA-API hardware decode for the video profile. This file is read by
-# build.sh (mpv-$PROFILE-$OS.options) only when PROFILE=video and OS=linux, so
-# music/Windows/Android are untouched.
+# Linux VA-API hardware decode (+ EGL zero-copy interop) for the video profile.
+# This file is read by build.sh (mpv-$PROFILE-$OS.options) only when PROFILE=video
+# and OS=linux (x86_64 and arm64 share it), so music/Windows/Android are untouched.
 #
 # Overrides the -Dvaapi=disabled defaults in common/mpv-common.options.
 # mpv's vaapi-copy path opens --vaapi-device directly (default /dev/dri/renderD128)
@@ -10,3 +10,34 @@
 -Dvaapi=enabled
 -Dvaapi-drm=enabled
 -Ddrm=enabled
+#
+# EGL: zero-copy VA-API for the libmpv render API (host owns the EGL GL context).
+# -Degl=enabled compiles mpv's EGL support; together with -Ddrm it turns on
+# dmabuf-interop-gl (meson.build:1545), i.e. video/out/hwdec/dmabuf_interop_gl.c:
+# the vaapi RA hwdec imports decoded dmabufs as EGL images (EGL_EXT_image_dma_buf_
+# import) and binds them to GL textures - no copy-back. Host contract (X11 and
+# Wayland alike): create the EGL display/context yourself, make it current, pass
+# MPV_RENDER_PARAM_DRM_DISPLAY_V2 with a DRM render node fd (mpv's
+# create_drm_va_display() then opens the VA display on that node), and set
+# hwdec=vaapi. The interop is probed inside mpv_render_context_create(), on the
+# caller's thread, which is why the host's current EGL context is required there.
+#
+# Deliberately NOT enabled (see docs/design.md for the full rationale):
+#  - egl-x11 / egl-wayland / egl-drm: mpv's own window-system GL contexts for the
+#    VO backends; the render API gets the context from the host, not from mpv.
+#    egl-x11 additionally needs the x11 VO feature, which mpv gates on -Dgpl=true
+#    (vo_x11.c / x11_common.c are GPL-only files), and would link libX11/libXext/
+#    libXrandr/libXpresent/libXScrnSaver; egl-wayland needs the wayland feature +
+#    wayland-egl + wayland-scanner codegen and links libwayland-{client,cursor} +
+#    libxkbcommon; egl-drm needs gbm/libgbm.
+#  - vaapi-x11 / vaapi-wayland: only add create_{x11,wayland}_va_display() in
+#    hwdec_vaapi.c (VA display from an X11/Wayland handle). The drm path above
+#    (vaapi-drm, already on) covers X11 and Wayland hosts via DRM_DISPLAY_V2, and
+#    vaapi-x11 would need the GPL-gated x11 feature + vo_vaapi.c (GPL-only file).
+#  - x11 / wayland themselves: window VOs; the render API needs no window system.
+#
+# libEGL is NOT linked: common/patches/mpv/0004-egl-without-linking-libegl.patch
+# keeps only EGL's compile flags/includes and adds a small dlopen() shim, so the
+# shipped libmpv.so loads on headless boxes without libEGL (mmplayerEx dlopens it;
+# audio-only and vaapi-copy use must keep working). Install libegl-dev in CI.
+-Degl=enabled

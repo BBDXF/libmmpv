@@ -9,6 +9,11 @@ if [ "$OS" = linux ] || [ "$OS" = android ]; then
   [ -n "$LIB" ] || LIB=$(find "$D/lib" -name 'libmpv.so*' -type f | head -1)
   deps=$(readelf -d "$LIB" | awk '/NEEDED/{gsub(/[\[\]]/,"",$NF); print $NF}')
   if [ "$OS" = linux ]; then
+    # libEGL is on the list even though the video profile builds with -Degl=enabled: the EGL
+    # support is for zero-copy VA-API in the render API (host owns the EGL context), and
+    # common/patches/mpv/0004-egl-without-linking-libegl.patch keeps libEGL off the link
+    # (video/out/opengl/egl_dlopen.c dlopen()s it lazily), so a shipped lib with a libEGL
+    # NEEDED entry would mean the patch stopped working - headless hosts must still load it.
     forbid='libcuda|libnvcuvid|libnvidia|libvulkan|libX11|libxcb|libwayland|libEGL|libGL|libOpenGL'
   else
     # Android: only the NDK system libs mpv is allowed to link (libandroid/liblog/libc/...).
