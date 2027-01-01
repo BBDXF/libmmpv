@@ -1,0 +1,221 @@
+diff --git a/meson.build b/meson.build
+index b15f310..875299f 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1265,7 +1265,12 @@ endif
+ egl = dependency('egl', version: '>= 1.4.0', required: get_option('egl'))
+ features += {'egl': egl.found() and gl_allowed}
+ if features['egl']
+-    dependencies += egl
++    # libmmpv: keep the dependency lookup above (so configure fails loudly when
++    # -Degl=enabled is used without EGL headers) but do NOT link libEGL: the
++    # shipped libmpv.so is dlopen()ed by host apps (mmplayerEx) and must load on
++    # headless systems without libEGL. video/out/opengl/egl_dlopen.c provides
++    # every EGL entry point mpv calls directly via dlopen("libEGL.so.1").
++    sources += files('video/out/opengl/egl_dlopen.c')
+ endif
+ 
+ egl_android_opt = get_option('egl-android').require(
+diff --git a/video/out/opengl/egl_dlopen.c b/video/out/opengl/egl_dlopen.c
+new file mode 100644
+index 0000000..be982ea
+--- /dev/null
++++ b/video/out/opengl/egl_dlopen.c
+@@ -0,0 +1,196 @@
++/*
++ * libmmpv: EGL entry points without linking libEGL.
++ *
++ * The Linux video profile enables mpv's EGL support (-Degl=enabled) for
++ * zero-copy VA-API in the render API: the host app owns the EGL GL context,
++ * mpv imports decoded dmabufs as EGL images (EGL_EXT_image_dma_buf_import)
++ * and binds them to GL textures (video/out/hwdec/dmabuf_interop_gl.c).
++ * Upstream links libEGL for this (meson.build: dependencies += egl), which
++ * would give libmpv.so a hard DT_NEEDED on libEGL.so.1: a host that dlopen()s
++ * libmpv (mmplayerEx) could then no longer load it at all on a headless box
++ * without libEGL - breaking audio-only playback and vaapi-copy decode too.
++ *
++ * The meson.build patch (0004-egl-without-linking-libegl.patch) keeps the
++ * dependency('egl') lookup - so configure still fails loudly when -Degl=enabled
++ * is used without EGL headers - but drops it from the link list; EGL's headers
++ * are on the default include path on every target libmmpv builds for. This
++ * file then provides every EGL entry point mpv calls directly as a thin
++ * wrapper around dlopen("libEGL.so.1") + dlsym():
++ *
++ *  - libmpv.so loads with or without libEGL present (no NEEDED entry). The
++ *    symbols are defined here, so they also resolve under RTLD_NOW hosts
++ *    (undefined lazy symbols would not).
++ *  - If libEGL is missing, a wrapper returns the EGL "nothing" value. mpv
++ *    copes: dmabuf_interop_gl_init() sees no EGL display/context/extensions
++ *    and the vaapi RA hwdec falls back (to copy-back or no hwdec) instead of
++ *    failing the load.
++ *  - Extension entry points (eglGetPlatformDisplayEXT, eglCreateImageKHR,
++ *    glEGLImageTargetTexture2DOES, ...) are fetched by mpv itself through
++ *    eglGetProcAddress(); this file only has to forward that one call.
++ *
++ * The EGL calls made in this build happen on the host's render thread (the
++ * interop probe runs inside mpv_render_context_create(), per-frame imports
++ * during rendering, and the vf_gpu offscreen context). Resolution is lazily
++ * cached and deliberately lock-free: dlopen()/dlsym() are thread-safe and a
++ * double resolution only bumps libEGL's reference count.
++ *
++ * Only the symbols mpv calls directly are wrapped (checked with
++ * `nm -D --undefined-only` against the built library); the EXT entry points
++ * (eglGetPlatformDisplayEXT, eglCreateImageKHR, glEGLImageTargetTexture2DOES,
++ * ...) are resolved by mpv itself through eglGetProcAddress(), so only the
++ * forwarded eglGetProcAddress() matters for those. If a future mpv version
++ * adds another direct EGL call site, add the wrapper here - the link still
++ * succeeds without it (b_lundef=false) and the symbol would stay undefined,
++ * failing at the first call on hosts without libEGL in scope.
++ *
++ * The wrappers are deliberately NOT given default visibility (no
++ * JNIEXPORT-style attribute, unlike 0003-jni-onload): every call site is
++ * internal to libmpv, so hidden visibility keeps libmpv.so's dynamic export
++ * surface at exactly the mpv_* client API.
++ */
++
++#include <dlfcn.h>
++#include <stddef.h>
++
++#include <EGL/egl.h>
++
++// dlopen() libEGL once; NULL when the system has no libEGL (wrappers below
++// then return the EGL "nothing" values). A failed dlopen is not cached, so a
++// libEGL that appears later is still picked up.
++static void *egl_lookup(const char *name)
++{
++    static void *lib;
++    if (!lib)
++        lib = dlopen("libEGL.so.1", RTLD_LAZY | RTLD_LOCAL);
++    return lib ? dlsym(lib, name) : NULL;
++}
++
++EGLBoolean EGLAPIENTRY eglBindAPI(EGLenum api)
++{
++    static EGLBoolean (*fn)(EGLenum);
++    if (!fn)
++        fn = (EGLBoolean (*)(EGLenum))egl_lookup("eglBindAPI");
++    return fn ? fn(api) : EGL_FALSE;
++}
++
++EGLBoolean EGLAPIENTRY eglChooseConfig(EGLDisplay display, const EGLint *attrib_list,
++                                       EGLConfig *configs, EGLint config_size,
++                                       EGLint *num_config)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, const EGLint *, EGLConfig *, EGLint, EGLint *);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglChooseConfig");
++    return fn ? fn(display, attrib_list, configs, config_size, num_config) : EGL_FALSE;
++}
++
++EGLContext EGLAPIENTRY eglCreateContext(EGLDisplay display, EGLConfig config,
++                                        EGLContext share_context, const EGLint *attrib_list)
++{
++    typedef EGLContext (*fn_t)(EGLDisplay, EGLConfig, EGLContext, const EGLint *);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglCreateContext");
++    return fn ? fn(display, config, share_context, attrib_list) : EGL_NO_CONTEXT;
++}
++
++EGLBoolean EGLAPIENTRY eglDestroyContext(EGLDisplay display, EGLContext context)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, EGLContext);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglDestroyContext");
++    return fn ? fn(display, context) : EGL_FALSE;
++}
++
++EGLBoolean EGLAPIENTRY eglGetConfigAttrib(EGLDisplay display, EGLConfig config,
++                                          EGLint attribute, EGLint *value)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, EGLConfig, EGLint, EGLint *);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglGetConfigAttrib");
++    return fn ? fn(display, config, attribute, value) : EGL_FALSE;
++}
++
++EGLContext EGLAPIENTRY eglGetCurrentContext(void)
++{
++    static EGLContext (*fn)(void);
++    if (!fn)
++        fn = (EGLContext (*)(void))egl_lookup("eglGetCurrentContext");
++    return fn ? fn() : EGL_NO_CONTEXT;
++}
++
++EGLDisplay EGLAPIENTRY eglGetCurrentDisplay(void)
++{
++    static EGLDisplay (*fn)(void);
++    if (!fn)
++        fn = (EGLDisplay (*)(void))egl_lookup("eglGetCurrentDisplay");
++    return fn ? fn() : EGL_NO_DISPLAY;
++}
++
++EGLDisplay EGLAPIENTRY eglGetDisplay(EGLNativeDisplayType display_id)
++{
++    typedef EGLDisplay (*fn_t)(EGLNativeDisplayType);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglGetDisplay");
++    return fn ? fn(display_id) : EGL_NO_DISPLAY;
++}
++
++EGLint EGLAPIENTRY eglGetError(void)
++{
++    static EGLint (*fn)(void);
++    if (!fn)
++        fn = (EGLint (*)(void))egl_lookup("eglGetError");
++    return fn ? fn() : EGL_SUCCESS;
++}
++
++EGLBoolean EGLAPIENTRY eglInitialize(EGLDisplay display, EGLint *major, EGLint *minor)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, EGLint *, EGLint *);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglInitialize");
++    return fn ? fn(display, major, minor) : EGL_FALSE;
++}
++
++EGLBoolean EGLAPIENTRY eglMakeCurrent(EGLDisplay display, EGLSurface draw,
++                                      EGLSurface read, EGLContext context)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglMakeCurrent");
++    return fn ? fn(display, draw, read, context) : EGL_FALSE;
++}
++
++const char *EGLAPIENTRY eglQueryString(EGLDisplay display, EGLint name)
++{
++    typedef const char *(*fn_t)(EGLDisplay, EGLint);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglQueryString");
++    return fn ? fn(display, name) : NULL;
++}
++
++EGLBoolean EGLAPIENTRY eglSwapInterval(EGLDisplay display, EGLint interval)
++{
++    typedef EGLBoolean (*fn_t)(EGLDisplay, EGLint);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglSwapInterval");
++    return fn ? fn(display, interval) : EGL_FALSE;
++}
++
++__eglMustCastToProperFunctionPointerType EGLAPIENTRY
++eglGetProcAddress(const char *procname)
++{
++    typedef __eglMustCastToProperFunctionPointerType (*fn_t)(const char *);
++    static fn_t fn;
++    if (!fn)
++        fn = (fn_t)egl_lookup("eglGetProcAddress");
++    if (!fn)
++        return NULL;
++    return fn(procname);
++}
+\ No newline at end of file

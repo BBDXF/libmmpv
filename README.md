@@ -19,6 +19,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 - **LGPL** build (`-Dgpl=false`, FFmpeg `--disable-gpl --disable-nonfree`).
 - **Exports only `mpv_*` symbols** (54); the Windows DLL depends only on system DLLs, no `libc++.dll`.
 - **Hardware decode (video, copy-back)**: Windows `d3d11va-copy` / `dxva2-copy` / `nvdec-copy`, Linux `vaapi-copy` / `nvdec-copy`; the host sets `hwdec=auto-copy`.
+- **Zero-copy hardware decode (Linux video)**: VA-API dmabuf → EGL image → GL texture (`hwdec=vaapi`); the host owns the EGL GL context (render API) and passes a DRM render-node fd. libEGL is **not** a link-time dependency — mpv's 14 direct EGL entry points are forwarded through a lazy `dlopen("libEGL.so.1")` shim, so headless systems without libEGL can still load the library (audio-only and `vaapi-copy` keep working; the zero-copy probe just falls back).
 - **Network built in** (no `-net` variant): http / https / HLS, custom HTTP headers, User-Agent, Referer, Cookie. HTTPS trusts the **system certificate store** (Windows: Schannel; Linux/Android: a patched mbedTLS that loads `SSL_CERT_FILE` / `SSL_CERT_DIR` and the usual distro bundles), so applications do not need to set `tls-ca-file`. On Linux/Android the system store loads **in addition to** `ca_file` / `tls-ca-file` (merge, not replace), so an app-supplied CA file (e.g. a bundled root) never drops the system CAs.
 - **Small** (stripped): music linux-x86_64 about 6.3 MB (2.6 MB gzip), video about 10–17 MB; see [docs/size-budget.md](docs/size-budget.md).
 - Android: `audiotrack` for music, `vo=mediacodec_embed` + `hwdec=mediacodec` for video (no GL render API).
@@ -26,7 +27,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 ## Limitations
 - No text subtitles (srt/ass/vtt) or OSD text: libass is replaced by an empty stub.
 - No macOS / iOS.
-- music cannot decode video; hardware decode is copy-back (`-copy`) only, no zero-copy.
+- music cannot decode video; hardware decode is copy-back (`-copy`) only on Windows/Android — Linux video additionally has zero-copy VA-API via EGL interop (see Highlights).
 - Linux video links `libva.so.2` / `libva-drm.so.2` at **link time**; systems without libva cannot load it.
 - Linux needs `libasound` / `libpulse` / `libpipewire-0.3` at run time (audio output).
 - HTTPS system-trust support is verified on Linux only; Windows (Schannel) and Android are not verified.

@@ -23,6 +23,10 @@ music 不受 HWDEC 影响，数值未变。
 - video 相对 music（linux-x86_64）：+10.9 MB stripped（软解 h264/hevc/vp8/vp9 + dav1d + 视频滤镜 + OpenGL/SW render 代码）。
 - 注意：music 的 arm64 库比 x86_64 小约 0.7 MB，**原因没有单独验证**（可能与指令编码/汇编优化有关，仅为猜测）。
 - 注意：早期 run 45803313523 的构建不含 zlib（PNG 封面解码需要它）；加入后 music linux-x86_64 增加约 45 KB（6,262,320 → 6,307,376，跨 run 比较，仅作参考）。
+- EGL 零拷贝增量（video linux-x86_64，`-Degl=enabled` + 不链接 libEGL 的 `egl_dlopen` patch 0004）。本地构建实测，相对开 EGL 之前的同机基线：
+  stripped +20,480 B（17,387,672 → 17,408,152），gzip -9 +6,832 B（6,876,550 → 6,883,382）。
+  无链接依赖：`readelf -d` 不新增 NEEDED 条目（EGL 14 个入口经 `video/out/opengl/egl_dlopen.c` 懒加载 `dlopen("libEGL.so.1")`），`nm -D` 无 egl* 符号，导出面仍为 54 个 `mpv_*`。
+  注意：本机基线比 run 45829808951 的 CI artifact（17,440,656 B）小约 53 KB（构建环境不同），上表是 CI 数字、此增量是本地数字，跨环境不要直接相减；EGL 合入后的 CI 绝对值以新 run 的 `SIZES.md` 为准。
 
 ## 为什么比最初的估算（music 3–6 MB / video 10–18 MB）大
 最初的估算是按旧版 media-kit 构建（mpv 0.35/0.36）类推的。下面只列 CI 数据能支持的事实
