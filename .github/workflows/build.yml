@@ -57,6 +57,9 @@ jobs:
     # packages run on Debian 12/13, Ubuntu 24.04+, Arch and other modern distros.
     # Cross targets (Windows / Android) run here too; their output does not use host libc.
     container: debian:bookworm
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 120
     strategy:
       fail-fast: false
