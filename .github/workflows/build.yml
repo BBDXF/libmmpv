@@ -53,6 +53,10 @@ jobs:
     needs: plan
     name: ${{ matrix.profile }} / ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
+    # Fixed old base for Linux compatibility: Debian 12 (glibc 2.36) so the Linux
+    # packages run on Debian 12/13, Ubuntu 24.04+, Arch and other modern distros.
+    # Cross targets (Windows / Android) run here too; their output does not use host libc.
+    container: debian:bookworm
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -62,18 +66,19 @@ jobs:
       HWDEC: ${{ inputs.hwdec || '1' }}
       ID: ${{ matrix.profile }}-${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install build tools
+      - name: Install container packages
         run: |
-          sudo apt-get update
-          PKGS="nasm cmake ninja-build pkg-config python3-pip ccache zip xz-utils curl"
+          apt-get update
+          PKGS="git ca-certificates curl xz-utils bzip2 unzip zip make build-essential cmake ninja-build pkg-config patchelf ccache nasm patch file diffutils which perl python3 python3-pip"
           case "${{ matrix.target }}" in
-            linux-*) PKGS="$PKGS libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev libdisplay-info-dev libegl-dev ffmpeg" ;;
+            # libdisplay-info is not in Debian 12 - built from source (upstream.lock) and
+            # bundled into the Linux video package; hwdata supplies pnp.ids for its table.
+            linux-*) PKGS="$PKGS libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev libegl-dev ffmpeg hwdata" ;;
           esac
-          sudo apt-get install -y --no-install-recommends $PKGS
-          python3 -m pip install --user --break-system-packages meson
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          apt-get install -y --no-install-recommends $PKGS
+          python3 -m pip install --no-cache-dir --break-system-packages "meson==1.7.0"
+
+      - uses: actions/checkout@v4
 
       - name: Install llvm-mingw
         if: startsWith(matrix.target, 'win-')

@@ -29,6 +29,7 @@ FFmpeg / libplacebo / dav1d / zlib (plus mbedTLS on Linux/Android; HTTPS uses th
 - No macOS / iOS.
 - music cannot decode video; hardware decode is copy-back (`-copy`) only on Windows/Android — Linux video additionally has zero-copy VA-API via EGL interop (see Highlights).
 - Linux video links `libva.so.2` / `libva-drm.so.2` at **link time**; systems without libva cannot load it.
+- Linux packages are built on a Debian 12 (glibc 2.36) baseline; the video package bundles its own `libdisplay-info.so.1` in `lib/` (sonames vary across distros) and libmpv finds it via `$ORIGIN`, so no system libdisplay-info is needed.
 - Linux needs `libasound` / `libpulse` / `libpipewire-0.3` at run time (audio output).
 - HTTPS system-trust support is verified on Linux only; Windows (Schannel) and Android are not verified.
 - Not verified: Android playback on a device, hardware decode on a real GPU, real sound-card output, bitmap subtitles. CI only builds and runs smoke-decode and software-render tests.
@@ -73,13 +74,13 @@ scripts/build.sh <music|video> <target>                  # → dist/libmmpv-<pro
 WITH_NETWORK=0 scripts/build.sh music linux-x86_64       # network built in by default; HWDEC=0 disables video hardware decode
 ```
 Network is built in for every target (`WITH_NETWORK=0` drops it; `LEGACY_NET_ID=1` restores the old `-net` ID suffix for manual builds).
-Requirements: Linux needs `nasm cmake ninja-build pkg-config python3 meson(>=1.3)` plus `libasound2-dev libpulse-dev libpipewire-0.3-dev`;
+Requirements: Linux needs `nasm cmake ninja-build pkg-config python3 meson(>=1.3) patchelf` plus `libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev libegl-dev hwdata` (libdisplay-info is built from source, pinned in `upstream.lock`);
 Windows needs llvm-mingw on PATH; Android needs NDK r28c with `ANDROID_NDK` set. The repository's `build` workflow does all of this too.
 
 ## Versions and licences
-mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1 (see `upstream.lock`).
+mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1 · libdisplay-info 0.1.1 (see `upstream.lock`).
 
-LGPL-2.1+ (mpv, FFmpeg, libplacebo), dav1d BSD-2-Clause; licence texts are in `LICENSES/` inside each package. The Linux/Android builds are treated as **LGPL-3.0+** because of mbedTLS (Apache-2.0); Windows uses the system Schannel and is not affected.
+LGPL-2.1+ (mpv, FFmpeg, libplacebo), dav1d BSD-2-Clause, libdisplay-info MIT; licence texts are in `LICENSES/` inside each package. The Linux/Android builds are treated as **LGPL-3.0+** because of mbedTLS (Apache-2.0); Windows uses the system Schannel and is not affected.
 FFmpeg and friends are statically linked, so applications must link libmpv dynamically and let users replace it. This is not legal advice; check before distributing.
 
 ## More documentation

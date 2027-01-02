@@ -29,6 +29,7 @@ FFmpeg / libplacebo / dav1d / zlib（Linux/Android 另有 mbedTLS；Windows 的 
 - 不支持 macOS / iOS。
 - music 不能解码视频；硬解拷回方式（`-copy`）在 Windows/Android 上唯一，Linux video 另有 EGL interop 零拷贝（见优点）。
 - Linux video 的 vaapi 是**链接时依赖** `libva.so.2` / `libva-drm.so.2`，没有 libva 的系统无法加载。
+- Linux 包以 Debian 12（glibc 2.36）为构建基线；video 包在 `lib/` 内附带自己的 `libdisplay-info.so.1`（各发行版 soname 不同），由 libmpv 的 `$ORIGIN` RUNPATH 查找，无需系统安装 libdisplay-info。
 - Linux 运行时动态依赖 `libasound` / `libpulse` / `libpipewire-0.3`（音频输出）。
 - HTTPS 使用系统信任库（Windows: Schannel；Linux/Android: mbedTLS 补丁，见 docs/header-streaming.md），不需要应用设置 `tls-ca-file`；Linux 已验证，Windows/Android 未验证。
 - 未验证：Android 真机播放、真实 GPU 上的硬解、真实声卡输出、位图字幕。CI 只做构建、冒烟解码和软件渲染测试。
@@ -73,13 +74,13 @@ scripts/build.sh <music|video> <target>                  # → dist/libmmpv-<pro
 WITH_NETWORK=0 scripts/build.sh music linux-x86_64       # 网络默认内建；HWDEC=0 可关闭 video 硬解
 ```
 网络对每个 target 默认内建（`WITH_NETWORK=0` 可去掉；手动构建可用 `LEGACY_NET_ID=1` 恢复旧的 `-net` ID 后缀）。
-依赖：Linux 需 `nasm cmake ninja-build pkg-config python3 meson(>=1.3)` 及 `libasound2-dev libpulse-dev libpipewire-0.3-dev`；
+依赖：Linux 需 `nasm cmake ninja-build pkg-config python3 meson(>=1.3) patchelf` 及 `libasound2-dev libpulse-dev libpipewire-0.3-dev libva-dev libdrm-dev libegl-dev hwdata`（libdisplay-info 从源码编译，版本钉在 `upstream.lock`）；
 Windows 需 PATH 中有 llvm-mingw；Android 需 NDK r28c 并设置 `ANDROID_NDK`。也可直接用仓库的 `build` workflow。
 
 ## 版本与许可证
-mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1（见 `upstream.lock`）。
+mpv v0.42.0 · FFmpeg n9.1 · libplacebo v7.387.0 · dav1d 1.5.5 · mbedTLS 3.6.8 · zlib 1.3.1 · libdisplay-info 0.1.1（见 `upstream.lock`）。
 
-LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，各许可证文本在包内 `LICENSES/`。Linux/Android 的构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待；Windows 使用系统 Schannel，不受影响。
+LGPL-2.1+（mpv、FFmpeg、libplacebo），dav1d BSD-2-Clause，libdisplay-info MIT，各许可证文本在包内 `LICENSES/`。Linux/Android 的构建因 mbedTLS（Apache-2.0）按 **LGPL-3.0+** 对待；Windows 使用系统 Schannel，不受影响。
 FFmpeg 等静态链入，应用须动态链接 libmpv 并允许用户替换该库。这不是法律意见，分发前请自行核对。
 
 ## 更多文档

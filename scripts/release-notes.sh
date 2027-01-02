@@ -8,8 +8,10 @@ cat <<EOF
 ## libmmpv $TAG
 
 **中文**：精简版 libmpv（mpv $MPV_TAG + FFmpeg $FFMPEG_TAG + libplacebo $LIBPLACEBO_TAG，无 GPU 后端；video 含 dav1d $DAV1D_TAG）。每个 target 恰好两个包：music 与 video；网络（http/https/HLS）**内建**，HTTPS 使用系统信任库（Windows: Schannel；Linux/Android: mbedTLS $MBEDTLS_VERSION），bilibili 等 https 站点开箱即用。
+Linux 包改用 **Debian 12（glibc 2.36）** 构建基线；video 包附带 libdisplay-info $LIBDISPLAY_INFO_VERSION（各发行版 soname 不同）并由 libmpv 的 \`$ORIGIN\` RUNPATH 找到；Linux video 另含 EGL 零拷贝 VA-API。
 
 **English**: a slim libmpv (mpv $MPV_TAG + FFmpeg $FFMPEG_TAG + libplacebo $LIBPLACEBO_TAG, no GPU backend; video adds dav1d $DAV1D_TAG). Exactly two artifacts per target: music and video; network (http/https/HLS) is **built in**, HTTPS uses the system trust store (Windows: Schannel; Linux/Android: mbedTLS $MBEDTLS_VERSION), so https sites like bilibili work out of the box.
+Linux packages are built on a **Debian 12 (glibc 2.36)** baseline; the video package ships libdisplay-info $LIBDISPLAY_INFO_VERSION (sonames differ across distros), found through libmpv's \`$ORIGIN\` RUNPATH; Linux video also includes EGL zero-copy VA-API.
 
 \`libmmpv-<profile>-<target>.(tar.gz|zip)\`，校验 / checksums: \`SHA256SUMS\`。用法见 README / usage: see the README.
 

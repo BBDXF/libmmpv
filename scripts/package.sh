@@ -6,7 +6,7 @@ WITH_NETWORK=${WITH_NETWORK:-1}
 # Same ID rule as build.sh: no -net suffix (net built in); LEGACY_NET_ID=1 restores the old
 # `-net` naming for manual net builds.
 ID="$PROFILE-$TARGET"; [ "$WITH_NETWORK" = 1 ] && [ "${LEGACY_NET_ID:-0}" = 1 ] && ID="$ID-net"
-STAGE="$ROOT/build/$ID/stage"; OUT="$ROOT/dist/$ID"
+STAGE="$ROOT/build/$ID/stage"; PREFIX="${PREFIX:-$ROOT/build/$ID/prefix}"; OUT="$ROOT/dist/$ID"
 rm -rf "$OUT"; mkdir -p "$OUT/include/mpv" "$OUT/LICENSES"
 STRIP=strip; NM=nm
 [ "$OS" = windows ] || [ "$OS" = android ] && { STRIP=llvm-strip; NM=llvm-nm; }
@@ -26,6 +26,23 @@ fi
 cp "$LIB" "$OUT/libmpv.unstripped"
 "$STRIP" --strip-unneeded "$LIB"
 
+# Linux video links libdisplay-info (soname differs across distros) - ship the one
+# built in $PREFIX next to libmpv and give libmpv an $ORIGIN RUNPATH so it is found
+# without LD_LIBRARY_PATH.
+if [ "$OS" = linux ]; then
+  for dep in $(readelf -d "$LIB" | awk '/NEEDED/{gsub(/[\[\]]/,"",$NF); print $NF}' | grep '^libdisplay-info\.so\.' || true); do
+    src="$PREFIX/lib/$dep"
+    [ -e "$src" ] || src=$(ldconfig -p 2>/dev/null | awk -v n="$dep" '$1==n {print $NF; exit}')
+    [ -e "$src" ] || die "cannot locate $dep for bundling"
+    cp -L "$src" "$OUT/lib/$dep"
+    chmod 755 "$OUT/lib/$dep"
+  done
+  if readelf -d "$LIB" | grep -q 'libdisplay-info\.so\.'; then
+    command -v patchelf >/dev/null || die "patchelf is required to set libmpv RUNPATH (install patchelf)"
+    patchelf --set-rpath '$ORIGIN' "$LIB"
+  fi
+fi
+
 # headers: client API always; render API only where a video output exists
 INC=$(find "$STAGE" -type d -path '*/include/mpv' | head -1)
 HDRS=(client.h stream_cb.h)
@@ -40,6 +57,8 @@ done
 cp "$ROOT/common/patches/mpv/0001-libass-stub.patch" "$OUT/LICENSES/" 2>/dev/null || true
 echo "libass is replaced by a no-op stub (ISC headers from libass 0.17.4); see docs/design.md" > "$OUT/LICENSES/NOTICE-libass-stub.txt"
 cp "$ROOT/upstream.lock" "$OUT/upstream.lock"
+[ -f "$PREFIX/share/licenses/libdisplay-info/LICENSE" ] && \
+  cp "$PREFIX/share/licenses/libdisplay-info/LICENSE" "$OUT/LICENSES/libdisplay-info_LICENSE"
 
 # ---- size report -------------------------------------------------------
 raw=$(stat -c %s "$LIB"); gz=$(gzip -9 -c "$LIB" | wc -c); rawu=$(stat -c %s "$OUT/libmpv.unstripped")

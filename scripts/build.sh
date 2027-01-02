@@ -166,6 +166,24 @@ if ! stamp "ffmpeg-hw$HWDEC"; then
   mark "ffmpeg-hw$HWDEC"
 fi
 
+# ---- libdisplay-info (Linux video; built here, shipped in lib/, so libmpv does not
+# depend on the host's libdisplay-info soname - Debian 12 has .so.1, newer distros .so.2/.so.3)
+if [ "$OS" = linux ] && [ "$PROFILE" = video ] && ! stamp displayinfo; then
+  log "libdisplay-info $LIBDISPLAY_INFO_VERSION"
+  rm -rf "$BUILD/libdisplay-info-src" "$BUILD/libdisplay-info"
+  mkdir -p "$BUILD/libdisplay-info-src"
+  curl -fsSL --retry 3 -o "$BUILD/libdisplay-info.tar.xz" "$LIBDISPLAY_INFO_URL"
+  echo "$LIBDISPLAY_INFO_SHA256  $BUILD/libdisplay-info.tar.xz" | sha256sum -c -
+  tar -xJf "$BUILD/libdisplay-info.tar.xz" -C "$BUILD/libdisplay-info-src" --strip-components=1
+  meson setup "$BUILD/libdisplay-info" "$BUILD/libdisplay-info-src" "${MESON_COMMON[@]}" \
+    --default-library=shared
+  meson compile -C "$BUILD/libdisplay-info" -j "$JOBS"
+  meson install -C "$BUILD/libdisplay-info"
+  mkdir -p "$PREFIX/share/licenses/libdisplay-info"
+  cp "$BUILD/libdisplay-info-src/LICENSE" "$PREFIX/share/licenses/libdisplay-info/LICENSE"
+  mark displayinfo
+fi
+
 # ---- mpv ---------------------------------------------------------------
 log "mpv $MPV_TAG ($PROFILE)"
 # Profile options can be OS-specific: prefer <profile>/mpv-<profile>-<os>.options,
