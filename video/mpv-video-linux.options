@@ -6,7 +6,8 @@
 # mpv's vaapi-copy path opens --vaapi-device directly (default /dev/dri/renderD128)
 # and bypasses FFmpeg's renderD enumeration, so a vgem-backed render node is hit
 # with no extra config. -Ddrm (libdrm) is a hard dependency of vaapi-drm; the drm
-# component also needs libdisplay-info (install libdisplay-info-dev in CI).
+# component also needs libdisplay-info >= 0.1.1; CI builds the pinned version from
+# source into the build prefix and the package ships it next to libmpv.
 -Dvaapi=enabled
 -Dvaapi-drm=enabled
 -Ddrm=enabled
