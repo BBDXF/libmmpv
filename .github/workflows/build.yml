@@ -169,7 +169,8 @@ jobs:
           grep -q GNU_RELRO <($ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf -lW "$LIB") || { echo "no GNU_RELRO"; exit 1; }
           echo "OK: GNU_RELRO present"
           # JNI_OnLoad exported (not hidden)
-          $ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf --dyn-syms "$LIB" | grep -q ' JNI_OnLoad' || { echo "JNI_OnLoad not exported"; exit 1; }
+          DYNSYMS=$($ANDROID_NDK/toolchains/llvm/prebuilt/*/bin/llvm-readelf --dyn-syms "$LIB")
+          grep -q ' JNI_OnLoad' <<<"$DYNSYMS" || { echo "JNI_OnLoad not exported"; exit 1; }
           echo "OK: JNI_OnLoad exported"
           # exported symbols: only mpv_* + JNI_OnLoad/JNI_OnUnload (+ C runtime)
           echo "== non-mpv_* dynamic symbols:"
